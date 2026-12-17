@@ -49,6 +49,9 @@ ok("numbers, money and percent match their words", same("$40, 1,500 and 7%", "fo
 ok("case, punctuation and dashes do not matter", same("Don’t stop \u2014 well-known!", "don't stop well known"))
 ok("other scripts keep their vowel signs", check.tokens("नमस्ते, दुनिया।") == ["नमस्ते", "दुनिया"], check.tokens("नमस्ते, दुनिया।"))
 ok("times roll over to the next minute", check.stamp(59.97) == "1:00.0", check.stamp(59.97))
+ok("nine words in a quarter of a second are not believed", not check.believable(12.0, 12.26, 9, 12.38))
+ok("nothing is believed after the end of the file", not check.believable(12.5, 13.0, 1, 12.38))
+ok("fast speech and single words are kept", check.believable(1, 2, 8, 12.38) and check.believable(6.7, 6.75, 1, 12.38))
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)

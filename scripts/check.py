@@ -125,13 +125,23 @@ def impacts(env):
     return out
 
 
+def believable(start, end, count, seconds):
+    """Whisper can invent words at the very end of a file. Nobody says three words at over 16 a second."""
+    return start < seconds and not (count >= 3 and (end - start) / count < 0.06)
+
+
 def transcribe(audio, model):
     from faster_whisper import WhisperModel
-    segments, info = WhisperModel(model, device="cpu", compute_type="int8").transcribe(audio, word_timestamps=True, beam_size=5)
+    seconds = len(audio) / SR
+    # a file that stops right after the last word makes Whisper repeat itself on some processors; a second of silence prevents it
+    padded = np.concatenate([audio, np.zeros(SR, np.float32)])
+    segments, info = WhisperModel(model, device="cpu", compute_type="int8").transcribe(padded, word_timestamps=True, beam_size=5)
     lines, words = [], []
     for s in segments:
+        if not believable(s.start, s.end, len(s.words or []), seconds):
+            continue
         lines.append({"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()})
-        words += [{"t": round(float(w.start), 2), "end": round(float(w.end), 2), "word": w.word.strip()} for w in s.words or []]
+        words += [{"t": round(float(w.start), 2), "end": round(min(float(w.end), seconds), 2), "word": w.word.strip()} for w in s.words or []]
     return lines, words, info.language
 
 
