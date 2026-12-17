@@ -32,12 +32,18 @@ os.environ.setdefault("HF_HUB_VERBOSITY", "error")
 SR = 16000
 HOP = 0.05          # seconds per loudness step
 SILENT_DB = -48     # below this nothing is audible
-VOICE_OVER_DB = 8   # music should sit at least this far under the voice
+TOO_CLOSE_DB = 10   # music nearer to the voice than this gets a warning; at 15 no word was lost in our tests
 
 
 def run(cmd, text=True):
     kw = dict(text=True, encoding="utf8", errors="replace") if text else {}
     return subprocess.run([str(c) for c in cmd], capture_output=True, stdin=subprocess.DEVNULL, **kw)
+
+
+def need_ffmpeg():
+    for tool in ("ffmpeg", "ffprobe"):
+        if not shutil.which(tool):
+            sys.exit(f"{tool} not found. Install ffmpeg: https://ffmpeg.org/download.html")
 
 
 def probe(path):
@@ -274,8 +280,8 @@ def listen(a, info, audio, loud, script, data, warn):
             out += ["- nothing audible plays between the words"]
         else:
             out += [f"- what plays between the words sits {over - under:.1f} dB under the voice"]
-            if over - under < VOICE_OVER_DB:
-                warn.append(f"music and effects are only {over - under:.1f} dB under the voice (aim for {VOICE_OVER_DB} or more): words may be hard to hear")
+            if over - under < TOO_CLOSE_DB:
+                warn.append(f"music and effects are only {over - under:.1f} dB under the voice (aim for about 15): words may be hard to hear")
         if f0:
             out += [f"- voice pitch about {f0} Hz"]
         if gaps:
@@ -321,9 +327,7 @@ def main():
     a = ap.parse_args()
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf8", errors="replace")
-    for tool in ("ffmpeg", "ffprobe"):
-        if not shutil.which(tool):
-            sys.exit(f"{tool} not found. Install ffmpeg: https://ffmpeg.org/download.html")
+    need_ffmpeg()
     path = Path(a.file).resolve()
     if not path.is_file():
         sys.exit(f"no such file: {path}")

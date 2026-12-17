@@ -2,7 +2,7 @@
 # requires-python = ">=3.10,<3.14"
 # dependencies = ["numpy>=1.26", "pillow>=10", "faster-whisper>=1.1"]
 # ///
-"""Build clips with known problems, run check.py on them, and see that it finds exactly those.
+"""Build clips with known problems, run check.py and mix.py on them, and see that the results are right.
 
     uv run tests/run.py
 
@@ -105,6 +105,32 @@ with tempfile.TemporaryDirectory() as tmp:
         _, d, _ = examine(mix)
         got = d["voice_db"] - d["between_words_db"]
         ok(f"noise {want} dB under the voice is measured within 3 dB", abs(got - want) < 3, f"got {got:.1f}")
+
+    # ---- mix.py: music under a voice
+    def mix(*args):
+        return subprocess.run([sys.executable, str(HERE.parent / "scripts/mix.py"), *map(str, args)], capture_output=True, text=True, encoding="utf8")
+    song = tmp / "song.wav"
+    ffmpeg("-f", "lavfi", "-i", "aevalsrc='0.3*sin(2*PI*220*t)*(0.6+0.4*sin(2*PI*2*t))+0.2*sin(2*PI*330*t)':s=44100:d=5", song)
+    film = tmp / "film.mp4"
+    ffmpeg("-f", "lavfi", "-i", "color=red:s=360x640:r=25:d=6", "-f", "lavfi", "-i", "color=blue:s=360x640:r=25:d=6.36", "-i", SPEECH,
+           "-filter_complex", "[0][1]concat=n=2[v]", "-map", "[v]", "-map", "2:a", film)
+    r = mix(film, song, "--start", 1)
+    done = tmp / "film-mixed.mp4"
+    ok("mix writes a video", r.returncode == 0 and done.exists(), r.stderr)
+    _, d, _ = examine(done, "--script", SCRIPT)
+    ok("the picture is kept", d["width"] == 360 and [round(c) for c in d["cuts"]] == [6], d["cuts"])
+    ok("the result is at -14 LUFS without clipping", abs(d["lufs"] + 14) < 1 and d["true_peak_db"] < -1, (d["lufs"], d["true_peak_db"]))
+    under = d["voice_db"] - d["between_words_db"]
+    ok("the music is 15 dB under the voice, also after it looped", 12 < under < 19, f"{under:.1f}")
+    ok("no word is lost under the music", len(d["script_differences"]) == 2, d["script_differences"])
+    before = done.read_bytes()
+    r = mix(film, song)
+    ok("mix does not replace a file by itself", r.returncode == 1 and "already exists" in r.stderr and done.read_bytes() == before, r.stderr)
+    r = mix(film, song, "--out", film, "--force")
+    ok("mix never overwrites its input", r.returncode == 1 and "would replace" in r.stderr, r.stderr)
+    r = mix(film, song, "--start", 99)
+    ok("a start after the end of the music is explained", r.returncode == 1 and "--start must be inside" in r.stderr, r.stderr)
+    ok("no leftovers", not list(tmp.glob("*.part.wav")))
 
     # ---- nothing to hear, nothing to read
     mute = tmp / "mute.mp4"

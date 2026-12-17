@@ -1,0 +1,16 @@
+{
+  "name": "binay-py",
+  "owner": {
+    "name": "Binay Bhandari"
+  },
+  "metadata": {
+    "description": "Lets Claude check how a video sounds, pick music and mix it."
+  },
+  "plugins": [
+    {
+      "name": "video-ear",
+      "source": "./",
+      "description": "Check how a video sounds, pick background music by mood and mix it under the voice."
+    }
+  ]
+}

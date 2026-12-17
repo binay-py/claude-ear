@@ -1,0 +1,11 @@
+{
+  "name": "video-ear",
+  "version": "1.0.0",
+  "description": "Check how a video sounds (wrong words, loud music, dead air, cuts), pick background music by mood and mix it under the voice. Runs on your computer.",
+  "author": { "name": "Binay Bhandari" },
+  "homepage": "https://github.com/binay-py/claude-ear",
+  "repository": "https://github.com/binay-py/claude-ear",
+  "license": "MIT",
+  "keywords": ["audio", "video", "voiceover", "whisper", "background-music", "ffmpeg"],
+  "skills": ["./"]
+}
