@@ -172,7 +172,7 @@ def pick(brief, dirs, dur, top, avoid, bpm):
         at = next((b for b in v["beats"] if b >= at - 0.01 and b + dur <= v["dur"]), at)   # come in on a beat
         order = np.argsort(-zs)
         rows.append({"file": str(path), "score": round(float(score), 3), "start": round(at, 2), "bpm": v["bpm"], "punch": v["punch"],
-                     "seconds": v["dur"], "fit": round(fit, 3), "more_vocal_than_average": enough and bool(vocal > 1),
+                     "seconds": v["dur"], "fit": round(fit, 3), "may_have_vocals": enough and bool(vocal > 1) and max(v["tags"]["singing vocals"], v["tags"]["rap vocals"]) > v["tags"]["instrumental with no vocals"],
                      "tags": [NAMES[i] for i in order if NAMES[i] not in TAGS["sound"]][:5] if enough else []})
     return sorted(rows, key=lambda r: -r["score"])[:top]
 
@@ -209,7 +209,7 @@ def main():
         else:
             for i, r in enumerate(rows, 1):
                 print(f"{i}. {Path(r['file']).name}  score {r['score']:.2f}  start at {r['start']:.1f} s  {r['bpm']} bpm"
-                      f"{'  (has more vocals than most)' if r['more_vocal_than_average'] else ''}")
+                      f"{'  (may have vocals, listen first)' if r['may_have_vocals'] else ''}")
                 if r["tags"]:
                     print(f"   next to your other tracks, more: {', '.join(r['tags'])}")
     else:

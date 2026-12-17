@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as tmp:
     r, d, out = examine(bad, "--strict")
     w = " | ".join(d["warnings"])
     ok("finds both cuts at the right time", [round(c) for c in d["cuts"]] == [5, 11], d["cuts"])
-    ok("music too loud", "dB under the voice" in w, w)
+    ok("music too loud", "between words, music and effects are only" in w, w)
     ok("late first word", "nothing is said until" in w, w)
     ok("slow opening shot", "opening shot holds 5.0 s" in w, w)
     ok("picture sheet is written", (out / "sheet.jpg").stat().st_size > 1000)
@@ -105,6 +105,12 @@ with tempfile.TemporaryDirectory() as tmp:
         _, d, _ = examine(mix)
         got = d["voice_db"] - d["between_words_db"]
         ok(f"noise {want} dB under the voice is measured within 3 dB", abs(got - want) < 3, f"got {got:.1f}")
+
+    # ---- a bang in a pause is a hit, the words around it are not
+    bang = tmp / "bang.wav"
+    ffmpeg("-i", SPEECH, "-f", "lavfi", "-i", "anoisesrc=r=48000:a=0.8:d=0.2", "-filter_complex", "[1]adelay=9300:all=1[b];[0]aresample=48000[s];[s][b]amix=normalize=0", bang)
+    _, d, _ = examine(bang)
+    ok("finds the bang and does not list words as hits", len(d["impacts"]) == 1 and abs(d["impacts"][0] - 9.3) < 0.15, d["impacts"])
 
     # ---- mix.py: music under a voice
     def mix(*args):

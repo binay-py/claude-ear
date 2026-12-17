@@ -258,6 +258,8 @@ def listen(a, info, audio, loud, script, data, warn):
     out = ["## Sound", f"- loudness {show(lufs, 'LUFS')} (YouTube plays at -14), true peak {show(peak, 'dB')}"]
     if words:
         spoken = [(w["t"], w["end"]) for w in words]
+        hits = [h for h in hits if not any(s - 0.15 < h < e for s, e in spoken)]     # a stressed syllable is not a sound effect
+        data["impacts"] = hits
         first, last = words[0]["t"], words[-1]["end"]
         rate = len(words) / max(last - first, 0.1)
         gaps = [(x["end"], y["t"]) for x, y in zip(words, words[1:]) if y["t"] - x["end"] > 0.45]
@@ -281,7 +283,7 @@ def listen(a, info, audio, loud, script, data, warn):
         else:
             out += [f"- what plays between the words sits {over - under:.1f} dB under the voice"]
             if over - under < TOO_CLOSE_DB:
-                warn.append(f"music and effects are only {over - under:.1f} dB under the voice (aim for about 15): words may be hard to hear")
+                warn.append(f"between words, music and effects are only {over - under:.1f} dB under the voice (aim for about 15): words may be hard to hear")
         if f0:
             out += [f"- voice pitch about {f0} Hz"]
         if gaps:
@@ -292,7 +294,7 @@ def listen(a, info, audio, loud, script, data, warn):
     else:
         out += ["- no speech found"]
     out += [f"- silences of 0.25 s or more: {', '.join(f'{stamp(s)}-{stamp(e)}' for s, e in silences) or 'none'}",
-            f"- sudden hits: {', '.join(map(stamp, hits)) or 'none'}", ""]
+            f"- sudden hits{' between words' if words else ''}: {', '.join(map(stamp, hits)) or 'none'}", ""]
     for s, e in silences:
         if e - s >= 1 and s > 0 and e < info["seconds"] - 0.3:
             warn.append(f"dead air: {e - s:.1f} s of silence at {stamp(s)}")
