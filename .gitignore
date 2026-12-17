@@ -1,0 +1,4 @@
+__pycache__/
+*-ear/
+.claude-ear.json
+.DS_Store
